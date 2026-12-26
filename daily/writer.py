@@ -55,7 +55,7 @@ def write(sci, good, animal, gallery, town, recent_jokes, models, log, kpop=None
 
 Pick the 2-3 best kid-friendly SCIENCE stories (animals first) from S sources and the 1-2 best GOOD NEWS stories from G sources.
 The Animal of the Day uses source A1 only. Gallery items use Z sources (one item per Z source, in order).
-K-pop cards use K sources only: girl-group news, new albums first ({KID} loves K-pop; keep it bright and healthy).
+K-pop cards use K sources only: girl-group news, new albums first ({{KID}} loves K-pop; keep it bright and healthy).
 Town events use T sources only (skip anything without a clear upcoming date and time).
 Don't repeat these recent jokes/riddles: {json.dumps(recent_jokes[-20:], ensure_ascii=False)}
 
@@ -79,7 +79,7 @@ GALLERY ANIMALS:
 K-POP NEWS:
 {_src_block('K', kpop or [], 1500)}
 
-TOWN ({TOWN}):
+TOWN ({{TOWN}}):
 {_src_block('T', town, 600)}
 """
     return gemini.ask_json(util.personal(prompt), models, log=log)
