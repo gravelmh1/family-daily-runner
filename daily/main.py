@@ -30,6 +30,7 @@ def summary(text):
 def main():
     st = load_state()
     today = today_pt()
+    REMAKE = FORCE and st.get("last_issue") == today.isoformat()
     # GitHub's timer can start very late. Stay out of the K-Beauty blog's slot (starts 9:47 AM PT)
     # so the two never run at the same time; the 10:45 AM try picks it up after.
     n = now_pt()
@@ -60,7 +61,7 @@ def main():
     # clear yesterday's day files (stickers stay)
     IMG.mkdir(parents=True, exist_ok=True)
     for p in IMG.iterdir():
-        if p.name.startswith(("ph_", "vd_", "px_")):
+        if p.name.startswith(("ph_", "vd_", "px_")) and not (REMAKE and p.name.startswith(("ph_", "vd_"))):
             p.unlink()
 
     used_links = set(st.get("used_links", []))
@@ -101,7 +102,11 @@ def main():
         if q and not safety.has_snake(q):
             pics[f"zoo:{i}"] = media.get_photo(q, f"px_{today:%m%d}_z{i}.jpg", used_photos, log)
 
-    fam = family.collect(st, today, log, dry=DRY)
+    if REMAKE and (st.get("family_today") or {}).get("date") == today.isoformat():
+        fam = st["family_today"]["fam"]  # remaking today's issue keeps today's family photos
+        log("remake: keeping today's family photos")
+    else:
+        fam = family.collect(st, today, log, dry=DRY)
     log(f"family photos: mode={fam['mode']} photos={len(fam['photos'])} videos={len(fam['videos'])}")
 
     # footer sources (plain text, no links)
@@ -152,6 +157,7 @@ def main():
     jokes = [content.get("fun", {}).get(k, {}).get("q") for k in ("joke", "riddle")]
     st["recent_jokes"] = (st.get("recent_jokes", []) + [j for j in jokes if j])[-60:]
     st["used_photos"] = sorted(used_photos)[-800:]
+    st["family_today"] = {"date": today.isoformat(), "fam": fam}
     st["last_run"] = {"at": now_pt().isoformat(timespec="minutes"), "factcheck": content.get("_factcheck"),
                       "family": fam["mode"], "note": fam.get("note", "")}
     if not DRY:
