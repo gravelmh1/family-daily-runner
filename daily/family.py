@@ -18,6 +18,11 @@ from .util import http, IMG, LIB
 
 FOLDER = "/Family Daily Photo"
 PHOTO_EXT = (".heic", ".heif", ".jpg", ".jpeg", ".png")
+
+
+def _tail(f):
+    """Short unique name for a Dropbox file (the end of its id; the start is the same for every file)."""
+    return f["id"].split(":")[-1][-10:]
 VIDEO_EXT = (".mov", ".mp4", ".m4v")
 
 
@@ -113,7 +118,7 @@ def collect(state, today, log, dry=False):
                         try:
                             jpg, _, _ = to_jpeg(_download(tok, f["path_lower"]))
                             day = (f.get("client_modified") or today.isoformat())[:10]
-                            (LIB / f"{day}_{f['id'].split(':')[-1][:8]}.jpg").write_bytes(jpg)
+                            (LIB / f"{day}_{_tail(f)}.jpg").write_bytes(jpg)
                         except Exception as e:
                             log(f"photo box import failed: {str(e)[:80]}")
                     done[f["id"]] = today.isoformat()
@@ -129,22 +134,34 @@ def collect(state, today, log, dry=False):
                     try:
                         jpg, _, _ = to_jpeg(_download(tok, f["path_lower"]))
                         day = (f.get("client_modified") or today.isoformat())[:10]
-                        (LIB / f"{day}_{f['id'].split(':')[-1][:8]}.jpg").write_bytes(jpg)
+                        (LIB / f"{day}_{_tail(f)}.jpg").write_bytes(jpg)
                     except Exception as e:
                         log(f"photo box import failed: {str(e)[:80]}")
                 done[f["id"]] = today.isoformat()
             if stale:
                 log(f"{len(stale)} older files went to the photo box")
             new = [f for f in new if f not in stale]
-            new.sort(key=lambda f: f.get("client_modified") or f.get("server_modified") or "")
-            photos = [f for f in new if f["name"].lower().endswith(PHOTO_EXT)][:10]
-            videos = [f for f in new if f["name"].lower().endswith(VIDEO_EXT)][:2]
+            # Newest taken first (12/26: the oldest-first order showed photos from days before). The iPhone shortcut
+            # sometimes uploads the same photo twice ("IMG_1234-2"); skip copies with the same time and size.
+            new.sort(key=lambda f: f.get("client_modified") or f.get("server_modified") or "", reverse=True)
+            seen, uniq = set(), []
+            for f in new:
+                k = (f.get("client_modified"), f.get("size"))
+                if k in seen:
+                    done[f["id"]] = today.isoformat()
+                    continue
+                seen.add(k)
+                uniq.append(f)
+            photos = [f for f in uniq if f["name"].lower().endswith(PHOTO_EXT)][:10]
+            videos = [f for f in uniq if f["name"].lower().endswith(VIDEO_EXT)][:2]
+            photos.sort(key=lambda f: f.get("client_modified") or "")  # show them in the order they were taken
             for i, f in enumerate(photos, 1):
                 try:
                     jpg, w, h = to_jpeg(_download(tok, f["path_lower"]))
                     name = f"ph_{today:%m%d}_{i}.jpg"
                     (IMG / name).write_bytes(jpg)
                     (LIB / f"{today.isoformat()}_{i}.jpg").write_bytes(jpg)  # photo box for Look back
+                    state.setdefault("lib_ids", []).append(f["id"])
                     res["photos"].append({"file": f"img/{name}", "w": w, "h": h})
                     done[f["id"]] = today.isoformat()
                 except Exception as e:
@@ -164,6 +181,15 @@ def collect(state, today, log, dry=False):
                 for f in files:
                     used = done.get(f["id"])
                     if used and used <= cutoff:
+                        if f["name"].lower().endswith(PHOTO_EXT) and not list(LIB.glob(f"*_{_tail(f)}.jpg")) \
+                                and f["id"] not in state.setdefault("lib_ids", []):
+                            try:
+                                jpg, _, _ = to_jpeg(_download(tok, f["path_lower"]))
+                                day = (f.get("client_modified") or today.isoformat())[:10]
+                                (LIB / f"{day}_{_tail(f)}.jpg").write_bytes(jpg)
+                            except Exception as e:
+                                log(f"photo box copy failed: {str(e)[:80]}")
+                                continue  # keep the original until it's copied
                         try:
                             _rpc(tok, "files/delete_v2", {"path": f["path_lower"]})
                             log("deleted a used file from Dropbox")

@@ -121,6 +121,8 @@ def main():
 
     # Numbered by day (#5 was 12/19), so it lines up with any issue the Claude backup routine made meanwhile.
     issue = max(int(st.get("issue", 4)) + 1, (today - dt.date(2026, 12, 14)).days)
+    if FORCE and st.get("last_issue") == today.isoformat():
+        issue = int(st.get("issue", issue))  # remaking today's issue keeps its number
     html = render.page(content, fam, pics, issue, today, line, seed=today.toordinal())
     probs = safety.check_page(html)
     if not (content.get("science", {}).get("cards") or content.get("good", {}).get("cards")):
