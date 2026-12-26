@@ -76,8 +76,10 @@ def main():
     srcmap = {f"S{i}": x for i, x in enumerate(sci, 1)} | {f"G{i}": x for i, x in enumerate(good, 1)} | {f"K{i}": x for i, x in enumerate(kpop, 1)}
     if animal:
         srcmap["A1"] = animal
+    log(f"k-pop cards written: {len((content.get('kpop') or {}).get('cards', []))}")
     content = writer.fact_check(content, srcmap, models, log)
     content = writer.scrub(content, log)
+    log(f"k-pop cards kept: {len((content.get('kpop') or {}).get('cards', []))}")
     if content.get("animal") and animal:
         content["animal"]["name"] = animal["title"]
         if safety.bad_reason(json.dumps(content["animal"], ensure_ascii=False)):

@@ -22,7 +22,18 @@ FEEDS = [
     ("Good News Network (science)", "good", "https://www.goodnewsnetwork.org/category/news/science/feed/"),
 ]
 
-# K-pop news (text only, no photos). Only happy news passes the filter.
+# K-pop news (text only, no photos). Only happy news passes the filter. Girl-group news is put first.
+GIRL_GROUPS = ["aespa", "ive", "newjeans", "le sserafim", "lesserafim", "illit", "babymonster", "twice", "blackpink",
+               "itzy", "nmixx", "kiss of life", "i-dle", "(g)i-dle", "gidle", "red velvet", "fromis_9", "stayc", "kep1er",
+               "triples", "hearts2hearts", "meovv", "izna", "katseye", "qwer", "unis", "badvillain", "say my name",
+               "girl group", "girls' generation", "mamamoo", "oh my girl", "viviz", "billlie", "purple kiss", "weeekly",
+               "woo!ah!", "cignature", "lightsum", "loossemble", "artms", "rescene", "kiiikiii", "aria", "fifty fifty"]
+
+
+def _is_girl_group(text):
+    t = " " + (text or "").lower() + " "
+    return any((" " + g + " ") in t or (" " + g + "'") in t or (" " + g + ",") in t or (" " + g + ".") in t
+               for g in GIRL_GROUPS)
 KPOP_FEEDS = [("Soompi", "kpop", "https://www.soompi.com/feed")]
 
 ANIMAL_HINTS = ["animal", "bird", "fish", "whale", "dolphin", "elephant", "panda", "bear", "dog", "cat", "otter", "owl",
@@ -185,7 +196,7 @@ def town_events(log):
     return out
 
 
-def gather_kpop(used_links, log, n=6):
+def gather_kpop(used_links, log, n=8):
     """Happy K-pop news (new songs, concerts, awards, records). Text only; photos never used."""
     from . import safety
     out = []
@@ -199,6 +210,8 @@ def gather_kpop(used_links, log, n=6):
             blob = it["title"] + " " + it["text"]
             if it["link"] in used_links or safety.bad_reason(blob) or safety.has_gossip(blob):
                 continue
+            it["girl_group"] = _is_girl_group(it["title"] + " " + it["text"][:600])
             out.append(it)
-    log(f"k-pop: {len(out)} happy stories")
+    out.sort(key=lambda x: not x["girl_group"])
+    log(f"k-pop: {len(out)} happy stories, {sum(x['girl_group'] for x in out)} about girl groups")
     return out[:n]

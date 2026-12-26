@@ -14,7 +14,8 @@ HARD RULES (never break):
 - Nothing scary, violent, sad or about death, war, crime or illness.
 - K-pop news (K sources only): GIRL GROUPS only, and only bright, healthy, happy news: new albums and songs first, then
   concerts, awards and fun moments. Never money (sales, prices, earnings, contracts), dating, rumors, fights, health,
-  the army, weight or looks. If no K source fits, return "kpop": {"cards": []}.
+  the army, weight or looks. Sources marked [GIRL GROUP] come first. Always write 2 cards when any K source is a
+  bright girl-group story (a solo female singer is fine if no girl group fits).
 - Facts ONLY from the SOURCES given below. Never add numbers, names, dates or details that the source text doesn't say.
   If a source doesn't give enough real facts for a card, don't use it.
 - Simple words for an 8-to-10-year-old. Short sentences. No links, no "read more", no URLs.
@@ -46,7 +47,8 @@ SHAPE = """{
 def _src_block(prefix, items, n=2500):
     out = []
     for i, it in enumerate(items, 1):
-        out.append(f"[{prefix}{i}] {it.get('source', '')} | {it.get('title', '')}\n{(it.get('text') or '')[:n]}")
+        tag = " [GIRL GROUP]" if it.get("girl_group") else ""
+        out.append(f"[{prefix}{i}]{tag} {it.get('source', '')} | {it.get('title', '')}\n{(it.get('text') or '')[:n]}")
     return "\n\n".join(out)
 
 
@@ -77,7 +79,7 @@ GALLERY ANIMALS:
 {_src_block('Z', gallery, 900)}
 
 K-POP NEWS:
-{_src_block('K', kpop or [], 1500)}
+{_src_block('K', kpop or [], 1200)}
 
 TOWN ({{TOWN}}):
 {_src_block('T', town, 600)}
@@ -142,7 +144,8 @@ SOURCES:
 def scrub(content, log):
     """Drop any card or line that breaks the house rules (snakes, scary; K-pop gossip)."""
     k = content.get("kpop") or {}
-    k["cards"] = [c for c in k.get("cards", []) if not safety.has_gossip(json.dumps(c, ensure_ascii=False))]
+    k["cards"] = [c for c in k.get("cards", []) if not safety.has_gossip(json.dumps(c, ensure_ascii=False))
+                  or log(f"dropped k-pop card (gossip word): {c.get('title')}")]
     for sec in ("science", "good", "kpop"):
         s = content.get(sec) or {}
         s["cards"] = [c for c in s.get("cards", []) if not safety.bad_reason(json.dumps(c, ensure_ascii=False))
