@@ -1,0 +1,63 @@
+name: daily-paper
+# Builds the family paper every morning so it's up by 9 AM Pacific, with free Gemini.
+# Code runs here (public repo, free minutes); content, photos and settings stay in the private data repo.
+# GitHub's timer can start late, so it tries several times; once today's issue is out, later tries do nothing.
+# main.py also skips 5:00-5:40 and 9:35-10:40 AM PT so it never overlaps other daily jobs.
+on:
+  schedule:
+    - cron: "10 10 * * *"   # 2:10 AM PST
+    - cron: "10 11 * * *"   # 3:10 AM PST
+    - cron: "10 12 * * *"   # 4:10 AM PST
+    - cron: "40 14 * * *"   # 6:40 AM PST
+    - cron: "10 15 * * *"   # 7:10 AM PST
+    - cron: "40 15 * * *"   # 7:40 AM PST
+    - cron: "20 16 * * *"   # 8:20 AM PST
+    - cron: "45 18 * * *"   # 10:45 AM PST, only if GitHub ran very late
+  workflow_dispatch:
+    inputs:
+      dry_run: { description: "test: make the page but don't publish", type: boolean, default: true }
+      force: { description: "make it again even if today's issue is already out", type: boolean, default: false }
+      check_sources: { description: "only check that the news sources can be read", type: boolean, default: false }
+permissions:
+  contents: read
+concurrency: { group: daily-paper, cancel-in-progress: false }
+jobs:
+  paper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.DATA_REPO }}
+          token: ${{ secrets.RUNNER_PAT }}
+          path: data
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q -r requirements.txt
+      - name: Install ffmpeg (for family videos)
+        run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - name: Make the paper
+        env:
+          DATA_DIR: data
+          PUBLIC_LOGS: "true"
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          DROPBOX_APP_KEY: ${{ vars.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+          DELETE_USED: ${{ vars.DELETE_USED }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force || 'false' }}
+          CHECK_SOURCES: ${{ github.event_name == 'workflow_dispatch' && inputs.check_sources || 'false' }}
+        run: python -m daily.main
+      - name: Publish (push to the private data repo; Cloudflare Pages deploys it)
+        if: ${{ !(github.event_name == 'workflow_dispatch' && (inputs.dry_run || inputs.check_sources)) }}
+        working-directory: data
+        run: |
+          git config user.name "family-daily-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A site library state.json
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git commit -q -m "Issue for $(TZ=America/Los_Angeles date +%F)"
+          for i in 1 2 3; do git pull -q --rebase && git push -q && break || sleep 10; done

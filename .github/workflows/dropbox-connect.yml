@@ -1,0 +1,45 @@
+name: dropbox-connect
+# One-time Dropbox connection (run it twice):
+#  1st run (no DROPBOX_AUTH_CODE secret yet): prints the Dropbox "Allow" link for your app. Open it, press Allow,
+#     copy the code, save it as the secret DROPBOX_AUTH_CODE.
+#  2nd run: swaps the code for a long-lasting token and saves it as DROPBOX_REFRESH_TOKEN (needs RUNNER_PAT),
+#     then checks it can see the "Family Daily Photo" folder. Nothing secret is printed.
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  connect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Connect
+        env:
+          KEY: ${{ vars.DROPBOX_APP_KEY || secrets.DROPBOX_APP_KEY }}
+          SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          CODE: ${{ secrets.DROPBOX_AUTH_CODE }}
+          GH_TOKEN: ${{ secrets.RUNNER_PAT }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -e
+          [ -z "$KEY" ] && echo "::error::DROPBOX_APP_KEY is missing (add it under Variables, or Secrets)."
+          [ -z "$SECRET" ] && echo "::error::DROPBOX_APP_SECRET secret is missing."
+          if [ -z "$KEY" ] || [ -z "$SECRET" ]; then exit 1; fi
+          # the app key is a public id; spell it percent-encoded so the link still works if it was saved as a secret
+          KEYENC=$(printf '%s' "$KEY" | od -An -tx1 | tr -d ' \n' | sed 's/../%&/g')
+          if [ -z "$CODE" ]; then
+            echo "Open this link, press Allow, then save the code it shows as the secret DROPBOX_AUTH_CODE:"
+            echo "https://www.dropbox.com/oauth2/authorize?client_id=${KEYENC}&response_type=code&token_access_type=offline"
+            echo "### Open this link, press Allow, save the code as DROPBOX_AUTH_CODE" >> $GITHUB_STEP_SUMMARY
+            echo "https://www.dropbox.com/oauth2/authorize?client_id=${KEYENC}&response_type=code&token_access_type=offline" >> $GITHUB_STEP_SUMMARY
+            exit 0
+          fi
+          if [ -z "$GH_TOKEN" ]; then echo "::error::Add the RUNNER_PAT secret first."; exit 1; fi
+          resp=$(curl -s https://api.dropboxapi.com/oauth2/token -d code="$CODE" -d grant_type=authorization_code -u "$KEY:$SECRET")
+          rt=$(echo "$resp" | jq -r '.refresh_token // empty')
+          if [ -z "$rt" ]; then echo "::error::Dropbox didn't accept the code ($(echo "$resp" | jq -r '.error_description // .error // "unknown"')). Codes work once and expire fast: open the link again, save a new code, run again."; exit 1; fi
+          echo "::add-mask::$rt"
+          gh secret set DROPBOX_REFRESH_TOKEN --repo "$REPO" --body "$rt"
+          gh secret delete DROPBOX_AUTH_CODE --repo "$REPO" || true
+          at=$(curl -s https://api.dropboxapi.com/oauth2/token -d grant_type=refresh_token -d refresh_token="$rt" -u "$KEY:$SECRET" | jq -r .access_token)
+          echo "::add-mask::$at"
+          n=$(curl -s -X POST https://api.dropboxapi.com/2/files/list_folder -H "Authorization: Bearer $at" -H "Content-Type: application/json" -d '{"path":"/Family Daily Photo"}' | jq '.entries | length')
+          echo "Connected. Files seen in Family Daily Photo: $n"
+          echo "### Dropbox connected. Files in Family Daily Photo: $n" >> $GITHUB_STEP_SUMMARY
