@@ -17,6 +17,8 @@ FEEDS = [
     ("ScienceDaily (animals)", "science", "https://www.sciencedaily.com/rss/plants_animals.xml"),
     ("ScienceDaily (space)", "science", "https://www.sciencedaily.com/rss/space_time.xml"),
     ("NASA", "science", "https://www.nasa.gov/feed/"),
+    ("ScienceDaily (top science)", "science", "https://www.sciencedaily.com/rss/top/science.xml"),
+    ("ScienceDaily (strange & offbeat)", "science", "https://www.sciencedaily.com/rss/strange_offbeat.xml"),
     ("Good News Network (animals)", "good", "https://www.goodnewsnetwork.org/category/news/animals/feed/"),
     ("Good News Network", "good", "https://www.goodnewsnetwork.org/feed/"),
     ("Good News Network (science)", "good", "https://www.goodnewsnetwork.org/category/news/science/feed/"),
@@ -136,8 +138,7 @@ def gather_news(used_links, log):
     # animals first, then newest
     keep.sort(key=lambda x: (not x["animal"], x["date"]), reverse=False)
     keep.sort(key=lambda x: x["date"], reverse=True)
-    keep.sort(key=lambda x: not x["animal"])
-    sci = [x for x in keep if x["kind"] == "science"][:14]
+    sci = [x for x in keep if x["kind"] == "science"][:18]
     good = [x for x in keep if x["kind"] == "good"][:10]
     return sci, good
 

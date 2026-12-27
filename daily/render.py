@@ -81,8 +81,8 @@ def page(c, fam, pics, issue, date, sources_line, seed):
         "fun": c.get("fun"),
         "town": (c.get("town") or {}).get("events"),
     }.items()}
-    nav = [("photos", "Photos"), ("news", "News"), ("animal", "Animal"), ("science", "Science"), ("good", "Good News"),
-           ("kpop", "K-pop"), ("zoo", "Gallery"), ("fun", "Fun"), ("town", "Town")]
+    nav = [("photos", "Photos"), ("news", "News"), ("kpop", "K-pop"), ("animal", "Animal"), ("science", "Science"),
+           ("good", "Good News"), ("zoo", "Gallery"), ("fun", "Fun"), ("town", "Town")]
     navh = "".join(f'<a href="#{i}">{t}</a>' for i, t in nav if i == "news" or has.get(i))
     out = [f"""<!DOCTYPE html>
 <html lang="en">
@@ -153,7 +153,19 @@ def page(c, fam, pics, issue, date, sources_line, seed):
 {_ko(c.get("front_ko"), True).replace('class="ko"', 'class="ko fpko"')}
 </div></div>
 """)
-    # Animal of the day
+    # K-pop Corner (the reader's favorite, right after the front page)
+    k = c.get("kpop") or {}
+    if has["kpop"]:
+        cards = "".join(f'<div class="card"><span class="pic emo">{esc(x.get("emoji") or "🎤")}</span>'
+                        + (f'<span class="tag">{esc(x.get("tag"))}</span>' if x.get("tag") else "")
+                        + f'<h3>{esc(x.get("title"))}</h3><p>{esc(x.get("text"))}</p></div>' for x in k["cards"])
+        out.append(f"""<section class="band" id="kpop"><div class="in">
+{_head("", "K-pop Corner 🎤", k.get("bubble"), "Kapi", st, "k")}
+<div class="grid">{cards}</div>
+{_ko(k.get("ko"))}
+{TOTOP}
+</div></section>
+""")
     a = c.get("animal")
     if a:
         out.append(f"""<section class="band" id="animal"><div class="in">
@@ -187,18 +199,6 @@ def page(c, fam, pics, issue, date, sources_line, seed):
 {_head("", "Good News 🌟", g.get("bubble"), "Tina", st, "t")}
 <div class="grid">{cards}</div>
 {_ko(g.get("ko"))}
-{TOTOP}
-</div></section>
-""")
-    k = c.get("kpop") or {}
-    if has["kpop"]:
-        cards = "".join(f'<div class="card"><span class="pic emo">{esc(x.get("emoji") or "🎤")}</span>'
-                        + (f'<span class="tag">{esc(x.get("tag"))}</span>' if x.get("tag") else "")
-                        + f'<h3>{esc(x.get("title"))}</h3><p>{esc(x.get("text"))}</p></div>' for x in k["cards"])
-        out.append(f"""<section class="band" id="kpop"><div class="in">
-{_head("", "K-pop Corner 🎤", k.get("bubble"), "Kapi", st, "k")}
-<div class="grid">{cards}</div>
-{_ko(k.get("ko"))}
 {TOTOP}
 </div></section>
 """)

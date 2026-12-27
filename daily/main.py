@@ -68,8 +68,9 @@ def main():
     sci, good = sources.gather_news(used_links, log)
     log(f"sources: {len(sci)} science, {len(good)} good news")
     recent_animals = st.get("recent_animals", [])
-    animals = sources.pick_animals(recent_animals, 5, log)
-    animal, gallery = (animals[0] if animals else None), animals[1:5]
+    # 12/26 (the reader's wish): no Animal of the Day / Animal Gallery any more; more science, K-pop is the favorite
+    animals = []
+    animal, gallery = None, []
     town = sources.town_events(log)
     kpop = sources.gather_kpop(used_links, log)
 
@@ -80,7 +81,8 @@ def main():
     log(f"k-pop cards written: {len((content.get('kpop') or {}).get('cards', []))}")
     content = writer.fact_check(content, srcmap, models, log)
     content = writer.scrub(content, log)
-    log(f"k-pop cards kept: {len((content.get('kpop') or {}).get('cards', []))}")
+    log(f"k-pop cards kept: {len((content.get('kpop') or {}).get('cards', []))}, "
+        f"science cards: {len((content.get('science') or {}).get('cards', []))}")
     if content.get("animal") and animal:
         content["animal"]["name"] = animal["title"]
         if safety.bad_reason(json.dumps(content["animal"], ensure_ascii=False)):
@@ -111,7 +113,7 @@ def main():
 
     # footer sources (plain text, no links)
     names = []
-    for sec, pre in (("science", "S"), ("good", "G")):
+    for sec, pre in (("science", "S"), ("good", "G"), ("kpop", "K")):
         for c in (content.get(sec) or {}).get("cards", []):
             x = srcmap.get(c.get("source", ""))
             if x and x["source"] not in names:
