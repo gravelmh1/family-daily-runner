@@ -197,13 +197,13 @@ def town_events(log):
     return out
 
 
-def gather_kpop(used_links, log, n=8):
+def gather_kpop(used_links, log, n=10):
     """Happy K-pop news (new songs, concerts, awards, records). Text only; photos never used."""
     from . import safety
     out = []
     for name, kind, url in KPOP_FEEDS:
         try:
-            items = read_feed(name, kind, url, days=3)
+            items = read_feed(name, kind, url, days=7)
         except Exception as e:
             log(f"{name} feed failed: {str(e)[:80]}")
             continue
