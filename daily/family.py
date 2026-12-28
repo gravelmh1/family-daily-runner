@@ -144,7 +144,11 @@ def collect(state, today, log, dry=False):
             # Newest taken first (12/26: the oldest-first order showed photos from days before). The iPhone shortcut
             # sometimes uploads the same photo twice ("IMG_1234-2"); skip copies with the same time and size.
             new.sort(key=lambda f: f.get("client_modified") or f.get("server_modified") or "", reverse=True)
-            seen, uniq = set(), []
+            # 12/28: the shortcut also re-uploads a photo the paper already showed ("IMG_8802-2" the next night),
+            # so skip any file with the same time and size as one already used, not only copies within today's batch.
+            used_keys = set(tuple(k) for k in state.get("used_keys", []))
+            used_keys |= {(f.get("client_modified"), f.get("size")) for f in files if f["id"] in done}
+            seen, uniq = set(used_keys), []
             for f in new:
                 k = (f.get("client_modified"), f.get("size"))
                 if k in seen:
@@ -163,6 +167,7 @@ def collect(state, today, log, dry=False):
                     (LIB / f"{today.isoformat()}_{i}.jpg").write_bytes(jpg)  # photo box for Look back
                     state.setdefault("lib_ids", []).append(f["id"])
                     res["photos"].append({"file": f"img/{name}", "w": w, "h": h})
+                    state.setdefault("used_keys", []).append([f.get("client_modified"), f.get("size")])
                     done[f["id"]] = today.isoformat()
                 except Exception as e:
                     log(f"photo {i} failed: {str(e)[:100]}")
@@ -171,10 +176,12 @@ def collect(state, today, log, dry=False):
                     mp4, jpg = IMG / f"vd_{today:%m%d}_{i}.mp4", IMG / f"vd_{today:%m%d}_{i}.jpg"
                     w, h = to_video(_download(tok, f["path_lower"]), mp4, jpg)
                     res["videos"].append({"file": f"img/{mp4.name}", "poster": f"img/{jpg.name}", "w": w, "h": h})
+                    state.setdefault("used_keys", []).append([f.get("client_modified"), f.get("size")])
                     done[f["id"]] = today.isoformat()
                 except Exception as e:
                     log(f"video {i} failed: {str(e)[:100]}")
                     res["note"] = "a video couldn't be converted"
+            state["used_keys"] = state.get("used_keys", [])[-400:]
             # Delete used originals from Dropbox 2+ days after use
             if not dry and os.environ.get("DELETE_USED", "true").lower() != "false":
                 cutoff = (today - dt.timedelta(days=2)).isoformat()
